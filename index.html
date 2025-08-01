@@ -1,0 +1,753 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DavOS</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        #chat-container {
+            border: 1px solid #ccc;
+            padding: 10px;
+            height: 400px;
+            overflow-y: auto;
+            background-color: white;
+            margin-bottom: 10px;
+        }
+        .message {
+            margin: 5px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .user {
+            background-color: #e3f2fd;
+            text-align: right;
+        }
+        .bot {
+            background-color: #f5f5f5;
+            text-align: left;
+        }
+        #input-container {
+            display: flex;
+            gap: 10px;
+        }
+        #user-input {
+            flex-grow: 1;
+            padding: 10px;
+            font-size: 16px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>DavOS</h1>
+    <div id="chat-container"></div>
+    <div id="input-container">
+        <input type="text" id="user-input" placeholder="Enter command or select function (e.g., '1', 'add 5 3')" autofocus>
+        <button onclick="sendMessage()">Send</button>
+    </div>
+
+    <script>
+        // === FUNCTION DEFINITIONS ===
+        function add(a, b) { return a + b; }
+        function subtract(a, b) { return a - b; }
+        function multiply(a, b) { return a * b; }
+        function divide(a, b) { return b !== 0 ? a / b : "Cannot divide by zero"; }
+        function modulo(a, b) { return b !== 0 ? a % b : "Cannot modulo by zero"; }
+        function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+        function lcm(a, b) { return Math.abs(a * b) / gcd(a, b); }
+        function percentage(a, b) { return b !== 0 ? (a / b * 100) : "Cannot divide by zero"; }
+        function isPrime(n) {
+            if (n < 2) return false;
+            for (let i = 2; i <= Math.sqrt(n); i++) {
+                if (n % i === 0) return false;
+            }
+            return true;
+        }
+        function divisibleBy(start, end, d) {
+            let result = [];
+            for (let i = start; i <= end; i++) {
+                if (d !== 0 && i % d === 0) result.push(i);
+            }
+            return result;
+        }
+        function factorial(n) {
+            if (n < 0) return "Undefined for negative";
+            let result = 1;
+            for (let i = 1; i <= n; i++) result *= i;
+            return result;
+        }
+        function nthRoot(a, r) { return r !== 0 ? Math.pow(a, 1 / r) : "Root degree cannot be zero"; }
+        function fibonacci(n) {
+            let seq = [0, 1];
+            while (seq.length < n) seq.push(seq[seq.length - 1] + seq[seq.length - 2]);
+            return seq.slice(0, n);
+        }
+        function pi() { return Math.PI; }
+        function squareCubeTable(n) {
+            let result = [];
+            for (let i = 1; i <= n; i++) result.push([i, i ** 2, i ** 3]);
+            return result;
+        }
+        function multiplicationTable(num) {
+            let result = [];
+            for (let i = 1; i <= 10; i++) result.push(`${num} x ${i} = ${num * i}`);
+            return result;
+        }
+        function average(nums) { return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0; }
+        function digitSumProduct(n) {
+            let digits = String(Math.abs(n)).split('').map(Number);
+            let sum = digits.reduce((a, b) => a + b, 0);
+            let prod = digits.reduce((a, b) => a * b, 1);
+            return [sum, prod];
+        }
+        function isArmstrong(n) {
+            let power = String(n).length;
+            return n === String(n).split('').reduce((sum, d) => sum + Math.pow(Number(d), power), 0);
+        }
+        function isPalindrome(n) { return String(n) === String(n).split('').reverse().join(''); }
+        function decimalToBinary(n) { return Number(n).toString(2); }
+        function binaryToDecimal(b) { return parseInt(b, 2); }
+        function decimalToHex(n) { return Number(n).toString(16); }
+        function decimalToOctal(n) { return Number(n).toString(8); }
+        function romanToInt(s) {
+            const roman = { 'I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100, 'D': 500, 'M': 1000 };
+            let total = 0, prev = 0;
+            for (let ch of s.split('').reverse()) {
+                let val = roman[ch] || 0;
+                total += val >= prev ? val : -val;
+                prev = val;
+            }
+            return total;
+        }
+        function intToRoman(n) {
+            const val = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+            const syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"];
+            let roman = "";
+            for (let i = 0; i < val.length; i++) {
+                while (n >= val[i]) {
+                    roman += syms[i];
+                    n -= val[i];
+                }
+            }
+            return roman;
+        }
+        function rockPaperScissors(user) {
+            const options = ["rock", "paper", "scissors"];
+            const comp = options[Math.floor(Math.random() * options.length)];
+            if (user === comp) return "Tie";
+            if ((user === "rock" && comp === "scissors") || (user === "paper" && comp === "rock") || (user === "scissors" && comp === "paper")) {
+                return `You win! (Computer chose ${comp})`;
+            }
+            if (options.includes(user)) return `You lose! (Computer chose ${comp})`;
+            return "Invalid input";
+        }
+        function guessingGame(secret, guess) {
+            if (guess < secret) return "Too low";
+            if (guess > secret) return "Too high";
+            return "Correct!";
+        }
+        function diceRoll(sides) { return Math.floor(Math.random() * sides) + 1; }
+        function coinFlip() { return Math.random() < 0.5 ? "Heads" : "Tails"; }
+        function magic8Ball() {
+            const responses = ["Yes", "No", "Maybe", "Ask again", "Definitely"];
+            return responses[Math.floor(Math.random() * responses.length)];
+        }
+        function wordScramble(word) {
+            let w = word.split('');
+            for (let i = w.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [w[i], w[j]] = [w[j], w[i]];
+            }
+            return w.join('');
+        }
+        function isLeapYear(year) {
+            return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+        }
+        function typingTest(start, end, text) {
+            let duration = (end - start) / 1000;
+            let wpm = (text.split(' ').length / duration) * 60;
+            return `Typing speed: ${wpm.toFixed(2)} WPM`;
+        }
+        function ageCalculator(birthStr) {
+            try {
+                let birth = new Date(birthStr);
+                let today = new Date();
+                let years = today.getFullYear() - birth.getFullYear();
+                if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) {
+                    years--;
+                }
+                return years;
+            } catch {
+                return "Invalid date format";
+            }
+        }
+        function cToF(c) { return (c * 9 / 5) + 32; }
+        function fToC(f) { return (f - 32) * 5 / 9; }
+        function cToK(c) { return c + 273.15; }
+        function passwordGenerator(length = 12, special = true) {
+            const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            const digits = "0123456789";
+            const punctuation = "!@#$%^&*()_+-=[]{}|;:,.<>?";
+            let chars = letters + digits;
+            if (special) chars += punctuation;
+            let result = '';
+            for (let i = 0; i < length; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+        function numberToWords(n) {
+            const units = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+            const teens = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+            const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+            function convert(x) {
+                if (x < 10) return units[x];
+                if (x < 20) return teens[x - 10];
+                if (x < 100) return tens[Math.floor(x / 10)] + (x % 10 ? "-" + units[x % 10] : "");
+                if (x < 1000) return units[Math.floor(x / 100)] + " hundred" + (x % 100 ? " and " + convert(x % 100) : "");
+                return units[Math.floor(x / 1000)] + " thousand" + (x % 1000 ? " " + convert(x % 1000) : "");
+            }
+            return convert(n);
+        }
+        function primeFactors(n) {
+            let factors = [];
+            let i = 2;
+            while (i * i <= n) {
+                if (n % i) {
+                    i++;
+                } else {
+                    n /= i;
+                    factors.push(i);
+                }
+            }
+            if (n > 1) factors.push(n);
+            return factors;
+        }
+        function decimalToFraction(d) {
+            let tolerance = 1.0e-6;
+            let h1 = 1, h2 = 0, k1 = 0, k2 = 1;
+            let b = d;
+            do {
+                let a = Math.floor(b);
+                let aux = h1; h1 = a * h1 + h2; h2 = aux;
+                aux = k1; k1 = a * k1 + k2; k2 = aux;
+                b = 1 / (b - a);
+            } while (Math.abs(d - h1 / k1) > d * tolerance);
+            return `${h1}/${k1}`;
+        }
+        function triangleArea(base, height) { return 0.5 * base * height; }
+        function solveQuadratic(a, b, c) {
+            let disc = b ** 2 - 4 * a * c;
+            if (disc < 0) return "No real roots";
+            if (disc === 0) return `One root: ${-b / (2 * a)}`;
+            let r1 = (-b + Math.sqrt(disc)) / (2 * a);
+            let r2 = (-b - Math.sqrt(disc)) / (2 * a);
+            return `Two roots: ${r1} and ${r2}`;
+        }
+        function metersToFeet(m) { return m * 3.28084; }
+        function bmi(weightKg, heightCm) {
+            let heightM = heightCm / 100;
+            if (heightM <= 0) return "Invalid height";
+            let bmiValue = weightKg / (heightM ** 2);
+            let category = bmiValue < 18.5 ? "Underweight" :
+                           bmiValue < 25 ? "Normal weight" :
+                           bmiValue < 30 ? "Overweight" : "Obese";
+            return [bmiValue.toFixed(2), category];
+        }
+        function showCalendarMonth(year, month) {
+            let date = new Date(year, month - 1);
+            let daysInMonth = new Date(year, month, 0).getDate();
+            let firstDay = date.getDay();
+            let cal = `Month: ${month}, Year: ${year}\nSu Mo Tu We Th Fr Sa\n`;
+            let week = Array(7).fill('  ');
+            for (let i = 0; i < firstDay; i++) week[i] = '   ';
+            for (let day = 1; day <= daysInMonth; day++) {
+                week[firstDay % 7] = (day < 10 ? ' ' : '') + day + ' ';
+                if (firstDay % 7 === 6 || day === daysInMonth) {
+                    cal += week.join('') + '\n';
+                    week = Array(7).fill('  ');
+                }
+                firstDay++;
+            }
+            return cal;
+        }
+
+        // === CHATBOT LOGIC ===
+        const menuItems = [
+            "1: Add", "2: Subtract", "3: Multiply", "4: Divide", "5: Modulo",
+            "6: GCD", "7: LCM", "8: Percentage", "9: Prime Check", "10: Divisible By",
+            "11: Factorial", "12: nth Root", "13: Fibonacci Sequence", "14: Pi Constant", "15: Square & Cube Table",
+            "16: Multiplication Table", "17: Average Calculator", "18: Digit Sum & Product", "19: Armstrong Number Check", "20: Palindrome Check",
+            "21: Decimal to Binary", "22: Binary to Decimal", "23: Decimal to Hexadecimal", "24: Decimal to Octal", "25: Roman to Integer",
+            "26: Integer to Roman", "27: Rock Paper Scissors Game", "28: Number Guessing Game", "29: Dice Roll", "30: Coin Flip",
+            "31: Magic 8 Ball", "32: Word Scramble", "33: Leap Year Check", "34: Typing Speed Test", "35: Age Calculator",
+            "36: Celsius to Fahrenheit", "37: Fahrenheit to Celsius", "38: Celsius to Kelvin", "39: Password Generator", "40: Number to Words",
+            "41: Prime Factorization", "42: Decimal to Fraction", "43: Triangle Area", "44: Quadratic Equation Solver", "45: Meters to Feet",
+            "46: BMI Calculator", "47: Show Calendar Month", "0: Exit"
+        ];
+
+        let state = { mode: 'menu', guessingSecret: null, typingStart: null, typingSentence: null };
+
+        function displayMessage(message, type) {
+            const chatContainer = document.getElementById('chat-container');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${type}`;
+            msgDiv.textContent = message;
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function showMenu() {
+            let menuText = "=== DavOS ===\n";
+            for (let i = 0; i < menuItems.length; i += 10) {
+                menuText += menuItems.slice(i, i + 10).join(" | ") + "\n";
+            }
+            menuText += "\nType a number to select a function, or use commands like 'add 5 3'.";
+            displayMessage(menuText, 'bot');
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('user-input');
+            let command = input.value.trim();
+            input.value = '';
+            if (!command) return;
+
+            displayMessage(command, 'user');
+
+            try {
+                if (state.mode === 'guessing') {
+                    let guess = parseInt(command);
+                    let result = guessingGame(state.guessingSecret, guess);
+                    displayMessage(result, 'bot');
+                    if (result === "Correct!") {
+                        state.mode = 'menu';
+                        state.guessingSecret = null;
+                        showMenu();
+                    }
+                    return;
+                }
+
+                if (state.mode === 'typing') {
+                    let end = Date.now();
+                    let result = typingTest(state.typingStart, end, command);
+                    displayMessage(result, 'bot');
+                    state.mode = 'menu';
+                    state.typingStart = null;
+                    state.typingSentence = null;
+                    showMenu();
+                    return;
+                }
+
+                // Parse command: either a menu number or a function call like "add 5 3"
+                let parts = command.toLowerCase().split(' ');
+                let choice = parseInt(parts[0]);
+                if (!isNaN(choice)) {
+                    if (choice === 0) {
+                        displayMessage("Goodbye!", 'bot');
+                        return;
+                    }
+
+                    if (choice >= 1 && choice <= 47) {
+                        handleMenuChoice(choice, parts.slice(1));
+                    } else {
+                        displayMessage("Invalid choice. Try again.", 'bot');
+                    }
+                } else {
+                    handleTextCommand(parts);
+                }
+            } catch (e) {
+                displayMessage(`Error: ${e.message}`, 'bot');
+            }
+        }
+
+        function handleMenuChoice(choice, args) {
+            let a, b, c, n, start, end, d, r, user, sides, length, special, year, month, res;
+
+            switch (choice) {
+                case 1: // Add
+                    if (args.length < 2) return displayMessage("Please provide two numbers: add <num1> <num2>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = add(a, b);
+                    displayMessage(`Result: ${res}`, 'bot');
+                    break;
+                case 2: // Subtract
+                    if (args.length < 2) return displayMessage("Please provide two numbers: subtract <num1> <num2>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = subtract(a, b);
+                    displayMessage(`Result: ${res}`, 'bot');
+                    break;
+                case 3: // Multiply
+                    if (args.length < 2) return displayMessage("Please provide two numbers: multiply <num1> <num2>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = multiply(a, b);
+                    displayMessage(`Result: ${res}`, 'bot');
+                    break;
+                case 4: // Divide
+                    if (args.length < 2) return displayMessage("Please provide two numbers: divide <num1> <num2>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = divide(a, b);
+                    displayMessage(`Result: ${res}`, 'bot');
+                    break;
+                case 5: // Modulo
+                    if (args.length < 2) return displayMessage("Please provide two numbers: modulo <num1> <num2>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = modulo(a, b);
+                    displayMessage(`Result: ${res}`, 'bot');
+                    break;
+                case 6: // GCD
+                    if (args.length < 2) return displayMessage("Please provide two integers: gcd <num1> <num2>", 'bot');
+                    a = parseInt(args[0]);
+                    b = parseInt(args[1]);
+                    res = gcd(a, b);
+                    displayMessage(`GCD: ${res}`, 'bot');
+                    break;
+                case 7: // LCM
+                    if (args.length < 2) return displayMessage("Please provide two integers: lcm <num1> <num2>", 'bot');
+                    a = parseInt(args[0]);
+                    b = parseInt(args[1]);
+                    res = lcm(a, b);
+                    displayMessage(`LCM: ${res}`, 'bot');
+                    break;
+                case 8: // Percentage
+                    if (args.length < 2) return displayMessage("Please provide two numbers: percentage <num1> <num2>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = percentage(a, b);
+                    displayMessage(typeof res === 'number' ? `${a} is ${res.toFixed(2)}% of ${b}` : res, 'bot');
+                    break;
+                case 9: // Prime Check
+                    if (args.length < 1) return displayMessage("Please provide an integer: prime <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = isPrime(n) ? "Prime" : "Not prime";
+                    displayMessage(res, 'bot');
+                    break;
+                case 10: // Divisible By
+                    if (args.length < 3) return displayMessage("Please provide start, end, divisor: divisible <start> <end> <divisor>", 'bot');
+                    start = parseInt(args[0]);
+                    end = parseInt(args[1]);
+                    d = parseInt(args[2]);
+                    res = divisibleBy(start, end, d);
+                    displayMessage(`Numbers divisible by ${d}: ${res.join(', ')}`, 'bot');
+                    break;
+                case 11: // Factorial
+                    if (args.length < 1) return displayMessage("Please provide a non-negative integer: factorial <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = factorial(n);
+                    displayMessage(`Factorial: ${res}`, 'bot');
+                    break;
+                case 12: // nth Root
+                    if (args.length < 2) return displayMessage("Please provide number and root degree: root <num> <degree>", 'bot');
+                    a = parseFloat(args[0]);
+                    r = parseFloat(args[1]);
+                    res = nthRoot(a, r);
+                    displayMessage(`${r}th root of ${a} is ${res}`, 'bot');
+                    break;
+                case 13: // Fibonacci
+                    if (args.length < 1) return displayMessage("Please provide a number: fibonacci <count>", 'bot');
+                    n = parseInt(args[0]);
+                    res = fibonacci(n);
+                    displayMessage(`Fibonacci sequence: ${res.join(', ')}`, 'bot');
+                    break;
+                case 14: // Pi
+                    res = pi();
+                    displayMessage(`Pi constant: ${res}`, 'bot');
+                    break;
+                case 15: // Square & Cube Table
+                    if (args.length < 1) return displayMessage("Please provide number of rows: table <rows>", 'bot');
+                    n = parseInt(args[0]);
+                    res = squareCubeTable(n);
+                    let table = res.map(row => `${row[0]} | square: ${row[1]} | cube: ${row[2]}`).join('\n');
+                    displayMessage(table, 'bot');
+                    break;
+                case 16: // Multiplication Table
+                    if (args.length < 1) return displayMessage("Please provide a number: multable <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = multiplicationTable(n);
+                    displayMessage(res.join('\n'), 'bot');
+                    break;
+                case 17: // Average
+                    if (args.length < 1) return displayMessage("Please provide numbers: average <num1> <num2> ...", 'bot');
+                    let nums = args.map(Number);
+                    res = average(nums);
+                    displayMessage(`Average: ${res}`, 'bot');
+                    break;
+                case 18: // Digit Sum & Product
+                    if (args.length < 1) return displayMessage("Please provide an integer: digits <num>", 'bot');
+                    n = parseInt(args[0]);
+                    let [sum, prod] = digitSumProduct(n);
+                    displayMessage(`Sum of digits: ${sum}, Product of digits: ${prod}`, 'bot');
+                    break;
+                case 19: // Armstrong
+                    if (args.length < 1) return displayMessage("Please provide an integer: armstrong <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = isArmstrong(n) ? "Is Armstrong" : "Not Armstrong";
+                    displayMessage(res, 'bot');
+                    break;
+                case 20: // Palindrome
+                    if (args.length < 1) return displayMessage("Please provide a number or string: palindrome <value>", 'bot');
+                    res = isPalindrome(args[0]) ? "Is palindrome" : "Not palindrome";
+                    displayMessage(res, 'bot');
+                    break;
+                case 21: // Decimal to Binary
+                    if (args.length < 1) return displayMessage("Please provide an integer: binary <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = decimalToBinary(n);
+                    displayMessage(`Binary: ${res}`, 'bot');
+                    break;
+                case 22: // Binary to Decimal
+                    if (args.length < 1) return displayMessage("Please provide a binary string: dec <binary>", 'bot');
+                    try {
+                        res = binaryToDecimal(args[0]);
+                        displayMessage(`Decimal: ${res}`, 'bot');
+                    } catch {
+                        displayMessage("Invalid binary number.", 'bot');
+                    }
+                    break;
+                case 23: // Decimal to Hex
+                    if (args.length < 1) return displayMessage("Please provide an integer: hex <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = decimalToHex(n);
+                    displayMessage(`Hexadecimal: ${res}`, 'bot');
+                    break;
+                case 24: // Decimal to Octal
+                    if (args.length < 1) return displayMessage("Please provide an integer: octal <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = decimalToOctal(n);
+                    displayMessage(`Octal: ${res}`, 'bot');
+                    break;
+                case 25: // Roman to Integer
+                    if (args.length < 1) return displayMessage("Please provide a Roman numeral: roman2int <value>", 'bot');
+                    res = romanToInt(args[0].toUpperCase());
+                    displayMessage(`Integer: ${res}`, 'bot');
+                    break;
+                case 26: // Integer to Roman
+                    if (args.length < 1) return displayMessage("Please provide an integer: int2roman <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = intToRoman(n);
+                    displayMessage(`Roman numeral: ${res}`, 'bot');
+                    break;
+                case 27: // Rock Paper Scissors
+                    if (args.length < 1) return displayMessage("Please provide rock, paper, or scissors: rps <choice>", 'bot');
+                    res = rockPaperScissors(args[0].toLowerCase());
+                    displayMessage(res, 'bot');
+                    break;
+                case 28: // Number Guessing Game
+                    state.mode = 'guessing';
+                    state.guessingSecret = Math.floor(Math.random() * 100) + 1;
+                    displayMessage("Guess the number between 1 and 100. Enter your guess.", 'bot');
+                    break;
+                case 29: // Dice Roll
+                    if (args.length < 1) return displayMessage("Please provide number of sides: dice <sides>", 'bot');
+                    sides = parseInt(args[0]);
+                    res = diceRoll(sides);
+                    displayMessage(`Dice roll result: ${res}`, 'bot');
+                    break;
+                case 30: // Coin Flip
+                    res = coinFlip();
+                    displayMessage(`Coin flip result: ${res}`, 'bot');
+                    break;
+                case 31: // Magic 8 Ball
+                    res = magic8Ball();
+                    displayMessage(`Magic 8 Ball says: ${res}`, 'bot');
+                    break;
+                case 32: // Word Scramble
+                    if (args.length < 1) return displayMessage("Please provide a word: scramble <word>", 'bot');
+                    res = wordScramble(args[0]);
+                    displayMessage(`Scrambled word: ${res}`, 'bot');
+                    break;
+                case 33: // Leap Year
+                    if (args.length < 1) return displayMessage("Please provide a year: leap <year>", 'bot');
+                    year = parseInt(args[0]);
+                    res = isLeapYear(year) ? "Leap year" : "Not a leap year";
+                    displayMessage(res, 'bot');
+                    break;
+                case 34: // Typing Speed Test
+                    state.mode = 'typing';
+                    state.typingSentence = "The quick brown fox jumps over the lazy dog";
+                    state.typingStart = Date.now();
+                    displayMessage(`Typing test: Type this sentence and press Enter:\n${state.typingSentence}`, 'bot');
+                    break;
+                case 35: // Age Calculator
+                    if (args.length < 1) return displayMessage("Please provide birthdate (YYYY-MM-DD): age <date>", 'bot');
+                    res = ageCalculator(args[0]);
+                    displayMessage(`Age: ${res}`, 'bot');
+                    break;
+                case 36: // Celsius to Fahrenheit
+                    if (args.length < 1) return displayMessage("Please provide Celsius temperature: c2f <temp>", 'bot');
+                    c = parseFloat(args[0]);
+                    res = cToF(c);
+                    displayMessage(`${c}°C = ${res.toFixed(2)}°F`, 'bot');
+                    break;
+                case 37: // Fahrenheit to Celsius
+                    if (args.length < 1) return displayMessage("Please provide Fahrenheit temperature: f2c <temp>", 'bot');
+                    let f = parseFloat(args[0]);
+                    res = fToC(f);
+                    displayMessage(`${f}°F = ${res.toFixed(2)}°C`, 'bot');
+                    break;
+                case 38: // Celsius to Kelvin
+                    if (args.length < 1) return displayMessage("Please provide Celsius temperature: c2k <temp>", 'bot');
+                    c = parseFloat(args[0]);
+                    res = cToK(c);
+                    displayMessage(`${c}°C = ${res.toFixed(2)}K`, 'bot');
+                    break;
+                case 39: // Password Generator
+                    length = args.length > 0 ? parseInt(args[0]) : 12;
+                    special = args.length > 1 ? args[1].toLowerCase() === 'y' : true;
+                    res = passwordGenerator(length, special);
+                    displayMessage(`Generated password: ${res}`, 'bot');
+                    break;
+                case 40: // Number to Words
+                    if (args.length < 1) return displayMessage("Please provide a number (0-9999): words <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = numberToWords(n);
+                    displayMessage(`In words: ${res}`, 'bot');
+                    break;
+                case 41: // Prime Factorization
+                    if (args.length < 1) return displayMessage("Please provide an integer: factors <num>", 'bot');
+                    n = parseInt(args[0]);
+                    res = primeFactors(n);
+                    displayMessage(`Prime factors: ${res.join(', ')}`, 'bot');
+                    break;
+                case 42: // Decimal to Fraction
+                    if (args.length < 1) return displayMessage("Please provide a decimal: fraction <num>", 'bot');
+                    d = parseFloat(args[0]);
+                    res = decimalToFraction(d);
+                    displayMessage(`Fraction: ${res}`, 'bot');
+                    break;
+                case 43: // Triangle Area
+                    if (args.length < 2) return displayMessage("Please provide base and height: triangle <base> <height>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = triangleArea(a, b);
+                    displayMessage(`Triangle area: ${res}`, 'bot');
+                    break;
+                case 44: // Quadratic Equation Solver
+                    if (args.length < 3) return displayMessage("Please provide a, b, c: quadratic <a> <b> <c>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    c = parseFloat(args[2]);
+                    res = solveQuadratic(a, b, c);
+                    displayMessage(res, 'bot');
+                    break;
+                case 45: // Meters to Feet
+                    if (args.length < 1) return displayMessage("Please provide meters: feet <num>", 'bot');
+                    let m = parseFloat(args[0]);
+                    res = metersToFeet(m);
+                    displayMessage(`${m} meters = ${res.toFixed(2)} feet`, 'bot');
+                    break;
+                case 46: // BMI Calculator
+                    if (args.length < 2) return displayMessage("Please provide weight (kg) and height (cm): bmi <weight> <height>", 'bot');
+                    a = parseFloat(args[0]);
+                    b = parseFloat(args[1]);
+                    res = bmi(a, b);
+                    if (Array.isArray(res)) {
+                        displayMessage(`BMI: ${res[0]}, Category: ${res[1]}`, 'bot');
+                    } else {
+                        displayMessage(res, 'bot');
+                    }
+                    break;
+                case 47: // Show Calendar Month
+                    if (args.length < 2) return displayMessage("Please provide year and month: calendar <year> <month>", 'bot');
+                    year = parseInt(args[0]);
+                    month = parseInt(args[1]);
+                    res = showCalendarMonth(year, month);
+                    displayMessage(res, 'bot');
+                    break;
+            }
+        }
+
+        function handleTextCommand(parts) {
+            const cmd = parts[0].toLowerCase();
+            const args = parts.slice(1);
+            const commandMap = {
+                'add': 1, 'subtract': 2, 'multiply': 3, 'divide': 4, 'modulo': 5,
+                'gcd': 6, 'lcm': 7, 'percentage': 8, 'prime': 9, 'divisible': 10,
+                'factorial': 11, 'root': 12, 'fibonacci': 13, 'pi': 14, 'table': 15,
+                'multable': 16, 'average': 17, 'digits': 18, 'armstrong': 19, 'palindrome': 20,
+                'binary': 21, 'dec': 22, 'hex': 23, 'octal': 24, 'roman2int': 25,
+                'int2roman': 26, 'rps': 27, 'guess': 28, 'dice': 29, 'coin': 30,
+                'magic': 31, 'scramble': 32, 'leap': 33, 'typing': 34, 'age': 35,
+                'c2f': 36, 'f2c': 37, 'c2k': 38, 'password': 39, 'words': 40,
+                'factors': 41, 'fraction': 42, 'triangle': 43, 'quadratic': 44, 'feet': 45,
+                'bmi': 46, 'calendar': 47
+            };
+
+            if (cmd === 'menu' || cmd === 'help') {
+                showMenu();
+            } else if (commandMap[cmd]) {
+                handleMenuChoice(commandMap[cmd], args);
+            } else {
+                displayMessage("Unknown command. Type 'menu' to see options or use commands like 'add 5 3'.", 'bot');
+            }
+        }
+
+        // Initialize
+        showMenu();
+
+        // Handle Enter key
+        document.getElementById('user-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
